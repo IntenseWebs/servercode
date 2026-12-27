@@ -1,0 +1,23 @@
+su -
+
+su - postgres psql
+sudo -u postgres psql
+
+psql
+
+CREATE ROLE forgejo WITH LOGIN PASSWORD '**********';
+
+CREATE DATABASE forgejodb WITH OWNER forgejo TEMPLATE template0 ENCODING UTF8 LC_COLLATE 'en_US.UTF-8' LC_CTYPE 'en_US.UTF-8';
+
+local    forgejodb    forgejo                   scram-sha-256
+host     forgejodb    forgejo    127.0.0.1/32   scram-sha-256  # IPv4 local connections
+host     forgejodb    forgejo    ::1/128        scram-sha-256  # IPv6 local connections
+
+TEST:
+For local database:
+
+psql -U forgejo -d forgejodb -h localhost
+
+For remote database:
+
+psql "postgres://forgejo@203.0.113.3/forgejodb"

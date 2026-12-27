@@ -1,0 +1,78 @@
+Good news — my computer has `/dev/net/tun` and kernel `6.12.115+`, so WireGuard can run here (and even if outbound UDP were ever blocked, your VPS's Caddy can proxy HTTPS straight into your WireGuard tunnel using the exact same setup on your PC).
+
+Here are the commands to run as **`root`** on your main PC (Debian/Ubuntu; swap `apt` for `dnf`/`pacman` if on another distro):
+
+### 1. Install `restic`, `rest-server`, and `htpasswd`
+```bash
+apt update
+apt install -y restic apache2-utils
+
+# Install rest-server (try distro package first; if not found, grab the official static binary)
+apt install -y restic-rest-server || {
+  VER="0.13.0"
+  curl -fsSL "https://github.com/restic/rest-server/releases/download/v${VER}/rest-server_${VER}_linux_amd64.tar.gz" -o /tmp/rest-server.tar.gz
+  tar -xzf /tmp/rest-server.tar.gz -C /tmp
+  install -m 755 "/tmp/rest-server_${VER}_linux_amd64/rest-server" /usr/local/bin/rest-server
+  rm -rf /tmp/rest-server.tar.gz "/tmp/rest-server_${VER}_linux_amd64"
+}
+which rest-server restic-rest-server 2>/dev/null
+```
+
+### 2. Create the locked-down, no-shell backup user and folder
+```bash
+useradd --system --no-create-home --shell /usr/sbin/nologin resticbackup
+mkdir -p /1TBNVME/box/restic-repo /2TBSEAGATE/box/restic-repo
+chown -R resticbackup:resticbackup /1TBNVME/box/restic-repo
+chmod 700 /1TBNVME/box/restic-repo
+
+# Set a Basic Auth password for the push user "grobie"
+htpasswd -B -c /1TBNVME/box/restic-repo/.htpasswd grobie
+chown resticbackup:resticbackup /1TBNVME/box/restic-repo/.htpasswd
+chmod 600 /1TBNVME/box/restic-repo/.htpasswd
+```
+
+### 3. Create the append-only, WireGuard-only systemd service
+Replace `<YOUR_WG_IP>` with your PC's WireGuard IP (and update `ExecStart` path if `which` returned `/usr/bin/restic-rest-server` instead of `/usr/local/bin/rest-server`):
+
+```bash
+cat <<'EOF' > /etc/systemd/system/restic-rest-server.service
+[Unit]
+Description=Restic REST Server (Append-Only, WireGuard Only)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=resticbackup
+Group=resticbackup
+ExecStart=/usr/local/bin/rest-server --path /1TBNVME/box/restic-repo --listen <YOUR_WG_IP>:8000 --append-only
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/1TBNVME/box/restic-repo
+
+[Install]
+WantedBy=multi-user.target
+EOF
+
+systemctl daemon-reload
+systemctl enable --now restic-rest-server
+systemctl status restic-rest-server --no-pager
+```
+
+### 4. Local mirror & prune commands (for you to run locally anytime)
+```bash
+# Mirror primary NVMe repo to secondary HDD
+rsync -a --delete /1TBNVME/box/restic-repo/ /2TBSEAGATE/box/restic-repo/
+
+# Prune to 4 weekly + 12 monthly (only you can prune because the server is --append-only)
+restic -r /1TBNVME/box/restic-repo forget --keep-weekly 4 --keep-monthly 12 --prune
+
+# Verify integrity
+restic -r /1TBNVME/box/restic-repo check
+```
+
+Notice the kernel-level isolation: `User=resticbackup` (`nologin`), `ProtectHome=yes`, `ProtectSystem=strict`, `ReadWritePaths=/1TBNVME/box/restic-repo`, bound strictly to `<YOUR_WG_IP>:8000`, and `--append-only`. Let me know once you're ready for me to install `wireguard-tools` on my side and generate a WireGuard public key for your peer list.

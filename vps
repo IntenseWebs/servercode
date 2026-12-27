@@ -1,0 +1,19 @@
+Both reports are done and saved on my computer (your [full KDP report](sand-msg:t11972s32480) is right above). I compiled everything we have on `149.56.200.96` into `/workspace/karashost-vps/VPS-149.56.200.96-DOCS-2026-12-25.md` with SHA-256 checksums, separating verified records from chat claims and listing every gap (no live SSH, no DNS lookup/diff, no server changes, and no git pushes).
+
+Key findings from the full audit:
+
+- **GitHub:** Nothing was committed for `149.56.200.96` (`IntenseWebs/servercode` last commit Sep 22 `78ec45f`; `IntenseWebs/dns-backups` Nov 29 `c303e98`; `Intense-Finance/Grobie` only Dec 24 erasure cleanup).
+
+- **Verified local artifacts (`/workspace/karashost-vps/`):**
+  - `ssh-v.log` (Dec 20, 7:51 AM CST): `OpenSSH_9.9` on port `22`, server host key `ED25519 SHA256:UIQgR/p6nvRnRtVKCuAygrTTLizCSbHNcUsd4nZG6IM`, accepted client key `IF` (`SHA256:wZNF782VMOvVrvjKpUfM01f3m4uAeeVNFt7LUnKs7D4`) as `root`. At 7:51 AM, `if` and `iw` did not exist yet and `/etc/sudoers.d/` was empty.
+
+  - **Caddy version mismatch:** the saved RPM is `caddy-2.11.4-2.el10.x86_64.rpm` (Dec 20, 7:52 AM CST, with `copr-caddy.gpg`), while The Boss's chat updates claimed `v2.11.9`.
+  - Saved Dec 20 cPanel `iweb.city` snapshot (`backup`/`after` JSON, `mass_edit_form.txt`, `mass_edit_result.json`, serial `2026120503` → `2026122100`): only `iweb.city.` and `*` A records moved from `129.146.170.34` to `149.56.200.96`. (Does not cover split-horizon or later DNS.)
+  - `ifkey.sh` reads `IF_SSH_PRIVATE_KEY` and `IF_SSH_PASSPHRASE` from environment variables (no hardcoded keys).
+  - Billing note (The Purser): KarasHost VPS expense logged for December 2026 at `$100.00` USD.
+
+  - **Claimed in chat only (Dec 20–21, unverified live):** AlmaLinux 10.3, `if` user + `IF` key + NOPASSWD sudo, `firewalld`, Caddy + Let's Encrypt HTTPS, WireGuard `10.100.0.1/24` (`giti` `10.100.0.3` for `code.iweb.city`, `ns1` `10.100.0.2` pre-configured), 3 `/tmp` Caddy leftovers, root SSH still open.
+
+  - **Missing (cannot currently reproduce the build):** installed package/repo list and kernel version, real Caddy version + full `Caddyfile` + systemd overrides, WireGuard configs/ports/peers (public keys), `firewalld`/SELinux/`sysctl` rules, current `sshd_config` + `authorized_keys` owners, `/etc/sudoers.d/*` and `if`/`iw` account state, the 3 `/tmp` Caddy leftovers, backend mapping for `ns1.intensewebs.com`, full split-horizon DNS records, and backup/reboot checks.
+
+If you want real reproducible docs, give the word and I can run a read-only SSH inventory on `149.56.200.96` (no changes, no secret values printed).
